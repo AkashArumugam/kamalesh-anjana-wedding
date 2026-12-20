@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wedding invitation</title>
+<meta name="description" content="A parrot has flown in with our wedding invitation. Open it to walk through the story.">
+<meta name="theme-color" content="#f7eedb">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&amp;family=Noto+Serif+Tamil:wght@400;500;600;700&amp;family=Pinyon+Script&amp;display=swap">
+<link rel="icon" type="image/webp" href="art/lotus-top.webp">
+<link rel="preload" as="image" href="art/flowers.webp">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="loading">
+
+<!-- The 3D world. Everything guests need to read is also real text below. -->
+<canvas id="world" aria-hidden="true"></canvas>
+
+<div id="loader" role="status"><i class="bloom" aria-hidden="true"></i><p>Stringing the flowers</p></div>
+
+<header class="bar">
+  <button id="menuBtn" class="round" type="button" aria-expanded="false" aria-controls="menu" aria-label="Sections"><span id="initials" aria-hidden="true"></span></button>
+  <button id="music" class="round" type="button" aria-pressed="false" aria-label="Play music"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
+</header>
+<nav id="menu" aria-label="Sections" hidden><ul></ul></nav>
+
+<main id="story">
+
+  <!-- 0  The flower curtain -->
+  <section class="scene" data-len="185" data-name="Opening">
+    <div class="stage open">
+      <h2 class="sr" id="greeting"></h2>
+      <button id="enter" class="pill" type="button"><span>Scroll to part the flowers</span><i class="chev" aria-hidden="true"></i></button>
+    </div>
+  </section>
+
+  <!-- 1  Names before the sacred fire -->
+  <section class="scene" data-len="175" data-name="The couple">
+    <div class="stage hero low">
+      <h1 class="r names" id="names"></h1>
+      <i class="r rule" aria-hidden="true"></i>
+      <p class="r lead" data-fill="words.hero"></p>
+      <p class="r when" data-fill="wedding.date" data-label="Wedding date"></p>
+      <p class="r where" data-fill="wedding.venue" data-label="Venue name"></p>
+      <div class="r"><button class="gold" type="button" data-go="9">Save the date</button></div>
+    </div>
+  </section>
+
+  <!-- 2  Silk ribbon -->
+  <section class="scene" data-len="95"><div class="stage"><p class="sr" id="ribbonText"></p></div></section>
+
+  <!-- 3  The families' letter, on palm leaves -->
+  <section class="scene" data-len="185" data-name="Letter">
+    <div class="stage letter">
+      <div class="leaves" id="leaves"></div>
+    </div>
+  </section>
+
+  <!-- 4, 5  Shrine doors open on the groom and the bride -->
+  <section class="scene" data-len="175" data-name="The groom">
+    <div class="stage person low side-l" id="groomText">
+      <p class="r label">The groom</p>
+      <h2 class="r" data-fill="groom.fullName|groom.name" data-label="Groom's full name"></h2>
+      <p class="r" data-fill="groom.parents" data-label="Son of Mr. and Mrs."></p>
+      <p class="r soft" data-fill="groom.about" data-label="A line about him"></p>
+    </div>
+  </section>
+  <section class="scene" data-len="175" data-name="The bride">
+    <div class="stage person low side-r" id="brideText">
+      <p class="r label">The bride</p>
+      <h2 class="r" data-fill="bride.fullName|bride.name" data-label="Bride's full name"></h2>
+      <p class="r" data-fill="bride.parents" data-label="Daughter of Mr. and Mrs."></p>
+      <p class="r soft" data-fill="bride.about" data-label="A line about her"></p>
+    </div>
+  </section>
+
+  <!-- 6  The swing -->
+  <section class="scene" data-len="165" data-name="Together">
+    <div class="stage swing low">
+      <h2 class="r" data-fill="words.swingTitle"></h2>
+      <p class="r" data-fill="words.swingText"></p>
+      <div class="r"><button class="glass" type="button" id="pushSwing">Push the swing</button></div>
+    </div>
+  </section>
+
+  <!-- 7  A length of silk for every function (filled from details.js) -->
+  <section class="scene" id="functions" data-len="140" data-name="Functions"></section>
+
+  <!-- 8  The town map -->
+  <section class="scene" data-len="165" data-name="Venue">
+    <div class="stage venue low side-r">
+      <p class="r label" data-fill="words.venueTitle"></p>
+      <h2 class="r" data-fill="wedding.venue" data-label="Venue name"></h2>
+      <p class="r" data-fill="wedding.address" data-label="Venue address"></p>
+      <div class="r"><a class="gold" id="directions" target="_blank" rel="noopener">Get directions</a></div>
+    </div>
+  </section>
+
+  <!-- 9  Ticket and countdown -->
+  <section class="scene" data-len="165" data-name="Date and countdown">
+    <div class="stage date">
+      <h2 class="r" data-fill="words.dateTitle"></h2>
+      <div class="r ticket" id="ticket">
+        <div class="stub"><strong id="tDay"></strong><span id="tMonth"></span></div>
+        <div class="main"><p id="tLine"></p><p id="tTime" class="soft"></p><button class="gold" type="button" id="addCal">Add to calendar</button></div>
+      </div>
+      <div class="r clock" id="clock" role="timer" aria-label="Time left until the wedding"></div>
+      <p class="r soft" id="clockNote"></p>
+    </div>
+  </section>
+
+  <!-- 10  Album carousel -->
+  <section class="scene" data-len="165" data-name="Album">
+    <div class="stage album">
+      <h2 class="r" data-fill="words.albumTitle"></h2>
+      <div class="ringWrap" id="ringWrap"><div class="ring" id="ring"></div></div>
+      <p class="r soft">Turn it with a finger, tap a photo to open it</p>
+    </div>
+  </section>
+
+  <!-- 11  The blessing lamp -->
+  <section class="scene" data-len="205" data-name="Blessing">
+    <div class="stage blessing">
+      <div class="verse" lang="ta" id="verse"></div>
+      <p class="meaning" id="meaning"></p>
+      <button class="glass" type="button" id="lightLamp">Light the lamp</button>
+    </div>
+  </section>
+
+  <!-- 12  Sunrise over the temple tank -->
+  <section class="scene" data-len="260" data-name="Closing">
+    <div class="stage closing">
+      <div class="top">
+        <h2 class="r" data-fill="words.closingTitle"></h2>
+        <p class="r" data-fill="words.closingText"></p>
+        <p class="r ta" lang="ta" data-fill="words.closingTamil"></p>
+      </div>
+      <div class="bottom">
+        <div class="r"><button class="glass" type="button" id="floatLamp">Float a lamp for them</button></div>
+        <div class="r contacts" id="contacts"></div>
+        <p class="r foot" id="footer"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="bubble" aria-hidden="true"></div>
+<div id="toast" role="status"></div>
+
+<dialog id="box" aria-label="Photo">
+  <button type="button" class="round x" aria-label="Close photo">&#10005;</button>
+  <button type="button" class="round prev" aria-label="Previous photo">&#8249;</button>
+  <figure><img id="boxImg" alt=""><figcaption id="boxCount"></figcaption></figure>
+  <button type="button" class="round next" aria-label="Next photo">&#8250;</button>
+</dialog>
+
+<noscript><p class="nojs">Please turn on JavaScript to open this invitation.</p></noscript>
+
+<script src="js/details.js"></script>
+<script src="js/gl.js"></script>
+<script src="art/manifest.js"></script>
+<script src="js/art.js"></script>
+<script src="js/world.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/story.js"></script>
+</body>
+</html>

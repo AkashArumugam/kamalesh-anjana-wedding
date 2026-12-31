@@ -93,11 +93,11 @@ const kick = () => { if (!song.paused || userOff) return; play(false); }; for (c
 /* ---------- scroll to story time ---------- */
 const scenes = $$('.scene'); if (!photos.length) scenes[10].dataset.len = 25;
 let tops = [], vh = innerHeight; const stages = scenes.map(s => $('.stage', s)), kids = new Map([...stages, ...fnStages].map(s => [s, $$('.r', s)]));
-const HOLD = [0, .55, .5, .72, .60, .60, .62, .46/Math.max(1, fns.length), .56, .50, .50, .74, 1];
+const HOLD = [0, .55, .38, .72, .60, .60, .62, .46/Math.max(1, fns.length), .56, .50, .50, .74, 1];
 /* how much scrolling the story takes: 1 is quick, higher is gentler (set in details.js) */
 const PACE = clamp(+D.scrollPace || 2.8, .6, 5);
 /* where the story stands still: once a section has arrived, it stays for a few scrolls before moving on (holdScrolls in details.js) */
-const REST = clamp(D.holdScrolls === undefined ? 3 : +D.holdScrolls || 0, 0, 8), STOPS = scenes.map((s, k) => k === 7 ? fns.map((f, i) => (i+.46)/fns.length) : k === 12 ? [.4] : k === 0 || k === 2 || (k === 10 && !photos.length) ? [] : [HOLD[k]]);
+const REST = clamp(D.holdScrolls === undefined ? 3 : +D.holdScrolls || 0, 0, 8), STOPS = scenes.map((s, k) => k === 7 ? fns.map((f, i) => (i+.46)/fns.length) : k === 12 ? [.4] : k === 0 || (k === 10 && !photos.length) ? [] : [HOLD[k]]);
 /* runs: how much of each scene's height moves the story. rest: the height of one hold */
 let runs = [], rest = 0;
 function layout(force) {
@@ -174,7 +174,7 @@ async function begin() {
       world.still = calm; await world.init();
       const everyone = guest || W.plateEveryone;
       world.setPlate(Art.card(world.image('card'), everyone, { tamil: W.plateTamil, kind: W.plateKind, dear: W.plateDear, line: W.plateLine }));
-      world.setRibbon(Art.ribbon(world.image('ribbon'), [`${first} & ${second}`, ...W.ribbon]));
+      const silk = world.image('ribbon'); world.setRibbon(narrow => Art.banner(silk, `${first} & ${second}`, W.ribbon, narrow));
       if (fns.length) world.setSilks(fns.map(f => f.silk));
       pictures();
     }
@@ -200,7 +200,7 @@ function pictures() {
 }
 function loop(now) {
   requestAnimationFrame(loop); if (document.hidden) { last = now; return; } const dt = Math.min(.1, (now-last)/1000); last = now;
-  const y = scrollY, T = timeAt(y); if (calm) smooth = Math.floor(T)+[0, .6, .99, .72, .6, .6, .62, (Math.floor((T-7)*fns.length)+.46)/fns.length, .56, .5, .5, .74, .99][Math.floor(T)];
+  const y = scrollY, T = timeAt(y); if (calm) smooth = Math.floor(T)+[0, .6, .38, .72, .6, .6, .62, (Math.floor((T-7)*fns.length)+.46)/fns.length, .56, .5, .5, .74, .99][Math.floor(T)];
   else {
     const gap = T-smooth; let step = gap*(1-Math.exp(-dt*(Math.abs(gap) > 3 ? 14 : 4)));
     /* a hard flick cannot rush the story: it plays at most about one scene in two seconds (menu jumps and long scrollbar drags are free) */

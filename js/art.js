@@ -60,24 +60,31 @@ function names(first, amp, second, style) {
   const o = canvas(w + (w & 1), h + (h & 1)); o.getContext('2d').drawImage(c, x0, y0, w, h, 0, 0, w, h); return o;
 }
 
-/* the silk ribbon with its words. img is the painted ribbon; it repeats along the length */
-function ribbon(img, words) {
-  const H = 256, m = canvas(8, 8).getContext('2d'), px = 104, gap = 150; let total = 0;
-  const parts = words.map(t => { m.font = face(t, px, { italic: !tamil(t), w: 600 }); const w = m.measureText(t).width; total += w + gap; return [t, w]; });
-  const W = Math.min(4096, Math.ceil(total / 512) * 512), k = Math.min(1, W / total), c = canvas(W, H), g = c.getContext('2d');
-  for (let x = 0; x < W; x += 512) g.drawImage(img, x, 0, 512, H);
-  g.textBaseline = 'middle'; g.textAlign = 'left'; let x = gap * k * .5;
-  for (const [t, w] of parts) {
-    g.font = face(t, px * k, { italic: !tamil(t), w: 600 });
-    g.shadowColor = 'rgba(70,8,18,.7)'; g.shadowBlur = 8; g.shadowOffsetY = 3; g.fillStyle = gold(g, H / 2 - px * k * .5, H / 2 + px * k * .5); g.fillText(t, x, H / 2 + (tamil(t) ? 4 : 0)); g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetY = 0;
-    x += w * k;
+/* the silk banner: the couple's names, then the invitation itself on its own panel, then the last phrase.
+   narrow: phones get the invitation stacked on several lines so it can be large.
+   returns the canvas and where the invitation panel sits on it (middle and width, in canvas pixels) */
+function banner(img, names, words, narrow) {
+  const H = 640, EDGE = 88, GAP = 250, m = canvas(8, 8).getContext('2d'), it = t => ({ italic: !tamil(t), w: 600 }), wide = (t, px, o) => { m.font = face(t, px, o); return m.measureText(t).width; };
+  const halves = t => { const w = t.split(' '); if (w.length < 2) return [t]; let best = null; for (let i = 1; i < w.length; i++) { const a = [w.slice(0, i).join(' '), w.slice(i).join(' ')], l = Math.max(...a.map(x => x.length)); if (!best || l < best.l) best = { a, l }; } return best.a; };
+  const big = narrow ? halves(words[0]) : [words[0]], small = words[1] || '', px = narrow ? 142 : 158, lines = big.map(t => [t, px, it(t)]), mw = Math.max(...lines.map(([t, p, o]) => wide(t, p, o)));
+  if (small) { let p = narrow ? 88 : 100; while (p > 50 && wide(small, p, it(small)) > Math.max(mw, 700)) p -= 2; lines.push([small, p, it(small)]); }
+  const tw = Math.max(...lines.map(([t, p, o]) => wide(t, p, o))), side = [[names, 190, { script: latin(names) }], ...words.slice(2, 3).map(t => [t, 140, it(t)])];
+  const parts = [side[0], null, ...side.slice(1)].map(s => s ? { w: wide(...s), s } : { w: tw }), total = parts.reduce((a, q) => a + q.w + GAP, 0), k = Math.min(1, 4096 / total), W = Math.round(total * k), c = canvas(W, Math.round(H * k)), g = c.getContext('2d');
+  g.scale(W / total, W / total); g.imageSmoothingQuality = 'high';
+  const n = Math.max(1, Math.round(total / 1024)), tile = total / n;
+  for (let i = 0; i < n; i++) { g.drawImage(img, 0, 72, 512, 112, i * tile, EDGE - 2, tile + 1, H - 2 * EDGE + 4); g.drawImage(img, 0, 0, 512, 46, i * tile, 0, tile + 1, EDGE); g.drawImage(img, 0, 210, 512, 46, i * tile, H - EDGE, tile + 1, EDGE); }
+  const put = (t, p, o, x, y) => { g.font = face(t, p, o); g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(60,4,14,.75)'; g.shadowBlur = 10; g.shadowOffsetY = 4; const gr = g.createLinearGradient(0, y - p * .5, 0, y + p * .5); gr.addColorStop(0, '#FFF9E2'); gr.addColorStop(.55, '#FFEBB0'); gr.addColorStop(1, '#F3CC74'); g.fillStyle = gr; g.fillText(t, x, y); g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetY = 0; };
+  let x = GAP / 2, mid = 0;
+  for (const q of parts) {
+    const cx = x + q.w / 2;
+    if (q.s) put(...q.s, cx, H / 2);
+    else { mid = cx; const lh = lines.map(([, p], i) => p * (i === lines.length - 1 && small ? 1.25 : 1.22)), sum = lh.reduce((a, b) => a + b, 0); let y = H / 2 - sum / 2; lines.forEach(([t, p, o], i) => { put(t, p, o, cx, y + lh[i] / 2); y += lh[i]; }); }
+    x += q.w;
     /* a small lotus mark between phrases */
-    const cx = x + gap * k * .5, cy = H / 2; g.fillStyle = '#FBE08E';
-    for (let i = 0; i < 8; i++) { g.save(); g.translate(cx, cy); g.rotate(i * Math.PI / 4); g.beginPath(); g.moveTo(0, -4); g.quadraticCurveTo(7, -13, 0, -24); g.quadraticCurveTo(-7, -13, 0, -4); g.fill(); g.restore(); }
-    g.beginPath(); g.arc(cx, cy, 4.5, 0, 7); g.fill(); x += gap * k;
+    const lx = x + GAP / 2; g.fillStyle = '#FBE08E'; for (let i = 0; i < 8; i++) { g.save(); g.translate(lx, H / 2); g.rotate(i * Math.PI / 4); g.beginPath(); g.moveTo(0, -9); g.quadraticCurveTo(16, -30, 0, -56); g.quadraticCurveTo(-16, -30, 0, -9); g.fill(); g.restore(); } g.beginPath(); g.arc(lx, H / 2, 10, 0, 7); g.fill(); x += GAP;
   }
-  return c;
+  return { canvas: c, mid: mid * W / total, tw: tw * W / total };
 }
 
-window.Art = { card, names, ribbon, SERIF, SCRIPT, TAMIL };
+window.Art = { card, names, banner, SERIF, SCRIPT, TAMIL };
 })();

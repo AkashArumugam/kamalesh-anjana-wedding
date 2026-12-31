@@ -149,12 +149,18 @@ window.World = function (canvas, opt) {
     if (cols) { gl.uniform3fv(p.u.uCol0, cols[0]); gl.uniform3fv(p.u.uCol1, cols[1]); gl.uniform3fv(p.u.uCol2, cols[2]); }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tx.t); gl.uniform1i(p.u.uTex, 0); W.clothMesh.draw();
   }
+  /* the silk banner flies in, stops with its whole invitation in view, and flies on.
+     While it is stopped, an ivory mist behind it hides the change from the courtyard to the hall. */
+  let bannerOf = null, bannerNarrow = null;
+  function makeBanner() { if (!bannerOf) return; const nar = cam.asp < 1; if (nar === bannerNarrow) return; bannerNarrow = nar; const b = bannerOf(nar); W.setCanvas('ribbon-text', b.canvas, { repeat: 'x', m: { mid: b.mid, tw: b.tw } }); }
   function ribbon(T) {
-    const p = T - 2; if (p <= .0 || p >= 1) return; const tx = tex('ribbon-text'); if (tx.state !== 2) return;
-    /* it swells as it passes the lens, so nothing shows round it at the moment the scene changes behind */
-    const bell = 1 - Math.pow(Math.abs(2 * p - 1), 1.6), d = lerp(3.4, .5, bell), len = 20, hgt = .98 * (1 + 1.1 * Math.pow(bell, 7)), rep = len / (hgt * tx.m.w / tx.m.h);
-    const x = cam.eye[0] + lerp(11.5, -11.5, p) + cam.fwd[0] * d, y = cam.eye[1] + cam.fwd[1] * d + lerp(-.25, 0, bell), z = cam.eye[2] + cam.fwd[2] * d;
-    special(-100, () => drawCloth('ribbon-text', m4.trs(x, y, z, 0, .16 * (1 - bell), -.05 * (1 - bell)), [0, W.time * .012 + p * .2, 0, 1.3], [len, hgt, .5 * (1 - bell * .8), rep]), false);
+    const p = T - 2; if (p <= 0 || p >= 1) return; const tx = tex('ribbon-text'); if (tx.state !== 2) return;
+    const m = tx.m, d = 3, hw = halfW(d), hh = halfH(d), u = Math.min(2 * hw * .86 / m.tw, 2 * hh * .46 / m.h), len = Math.max(m.w * u, 3 * hw), rep = len / (m.w * u);
+    const far = p < .34 ? Math.pow(1 - p / .34, 2) : p > .66 ? -Math.pow((p - .66) / .34, 2) : 0, off = far * (hw + len / 2), mv = Math.min(1, Math.abs(far) * 3);
+    const f = cam.fwd, r = cam.right, up = cam.up, at = (a, b, z) => [0, 1, 2].map(i => cam.eye[i] + f[i] * z + r[i] * a + up[i] * b), c = at(off, 0, d);
+    const mist = clamp((.09 - Math.abs(p - .5)) / .055);
+    if (mist > 0) { const q = at(0, 0, d + 1), X = hw * 3, Y = hh * 3, v = (a, b) => [0, 1, 2].map(i => q[i] + r[i] * a * X + up[i] * b * Y), a = v(-1, 1), b = v(1, 1), e = v(1, -1), g = v(-1, -1); quad(null, -95, false, ...a, ...b, ...e, ...g, -1, -1, 1, 1, .99, .955, .875, ease(mist), 7, 0, 0, .98); }
+    special(-100, () => drawCloth('ribbon-text', m4.trs(c[0], c[1], c[2], Math.asin(clamp(f[1], -1, 1)), Math.atan2(-f[0], -f[2]), -.035), [0, .5 * rep - m.mid / m.w, .22 + .5 * mv, 1.3], [len, m.h * u, .07 + .22 * mv, rep]), false);
   }
   let silkCols = fns.map(f => (f.silk || ['#B21F36', '#7E1226', '#1F8C6E']).map(hex));
   function hangings(T) {
@@ -402,7 +408,7 @@ window.World = function (canvas, opt) {
     const pk = W.still ? 0 : 1; cam.eye[0] += ptr.sx * .18 * pk; cam.eye[1] += ptr.sy * .07 * pk; cam.look[0] += ptr.sx * .05 * pk;
     setCam();
   }
-  W.builders.push(buildA, buildB, buildD);
+  W.builders.push(makeBanner, buildA, buildB, buildD);
   W.frame = (T, time, dt, ptr) => {
     W.time = time; W.resize(); W.begin();
     const env = T < 2.5 ? 'A' : T < CUT ? 'B' : 'D'; W.env = env;
@@ -426,7 +432,7 @@ window.World = function (canvas, opt) {
   };
   W.setPlate = c => { W.setCanvas('plate', c); };
   W.setNames = () => {};
-  W.setRibbon = c => { W.setCanvas('ribbon-text', c, { repeat: 'x' }); };
+  W.setRibbon = make => { bannerOf = make; bannerNarrow = null; makeBanner(); };
   W.setSilks = list => { silkCols = list.map(s => (s || ['#B21F36', '#7E1226', '#1F8C6E']).map(hex)); };
   W.setPicture = (id, img) => { W.setCanvas('pic-' + id, img); W.rebuild(); };
   W.poke = v => { A.poke = Math.min(2, (A.poke || 0) + v); };

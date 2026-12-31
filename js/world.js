@@ -66,9 +66,9 @@ void main(){ vec3 d=normalize(uFwd+uRight*vQ.x*uTan.x+uUp*vQ.y*uTan.y); vec3 c=m
   float s=max(0.,dot(d,uSunD)); c+=uSunC.rgb*(pow(s,5.)*.22+pow(s,40.)*.45)*uSunC.a; c+=(h21(gl_FragCoord.xy)-.5)/255.; o=vec4(c*uGrade.rgb,1.); }`;
 /* silk: kind 0 the ribbon, kind 1 a hanging that unrolls */
 const CLOTHV = `
-layout(location=0) in vec2 aQ; uniform mat4 uVP; uniform mat4 uW; uniform vec4 uC; /* kind, slide, unrolled, seed */ uniform vec4 uS; /* length or width, height, twist, repeats */ uniform float uT;
+layout(location=0) in vec2 aQ; uniform mat4 uVP; uniform mat4 uW; uniform vec4 uC; /* kind, slide, unrolled (ribbon: wave), seed */ uniform vec4 uS; /* length or width, height, twist, repeats */ uniform float uT;
 out vec3 vP; out vec3 vN; out vec2 vU; out float vF;
-vec3 rib(vec2 q){ float s=(q.x-.5)*uS.x,a=s*.95+uT*.5+uC.w,tw=uS.z*sin(a); return vec3(s,.16*sin(s*1.1+uT*.7+uC.w),.30*sin(s*.85+uT*.55+uC.w))+vec3(0.,cos(tw),sin(tw))*(q.y-.5)*uS.y; }
+vec3 rib(vec2 q){ float s=(q.x-.5)*uS.x,a=s*.95+uT*.5+uC.w,tw=uS.z*sin(a); return vec3(s,.16*uC.z*sin(s*1.1+uT*.7+uC.w),.30*uC.z*sin(s*.85+uT*.55+uC.w))+vec3(0.,cos(tw),sin(tw))*(q.y-.5)*uS.y; }
 vec3 drape(vec2 q){ float s=q.y*uS.y,L=uC.z*uS.y*1.04,x=(q.x-.5)*uS.x; float w=.030*sin(q.x*23.+s*.9+uC.w)+.016*sin(q.x*51.-s*1.7+uT*.6)+.022*sin(s*1.9+uT*.9+uC.w);
   if(s<=L){ float k=smoothstep(0.,.5,L-s); return vec3(x,-s,w*k); } float R=.085+.075*(1.-uC.z),a=(s-L)/R,r=R*(1.-.30*min(1.,a/22.)); return vec3(x,-L-r*sin(a),r*(1.-cos(a))); }
 void main(){ vec2 q=aQ; vec3 p,a,b; float e=.004; if(uC.x<.5){ p=rib(q); a=rib(q+vec2(e,0.)); b=rib(q+vec2(0.,e)); } else { p=drape(q); a=drape(q+vec2(e,0.)); b=drape(q+vec2(0.,e)); }
@@ -78,7 +78,7 @@ in vec3 vP; in vec3 vN; in vec2 vU; in float vF; uniform sampler2D uTex; uniform
 void main(){ vec4 t=texture(uTex,vU); vec3 n=normalize(vN),v=normalize(uCam-vP); if(dot(n,v)<0.) n=-n; vec3 l=normalize(vec3(-.4,.75,.55)),h=normalize(l+v); float nl=max(0.,dot(n,l)),sp=pow(max(0.,dot(n,h)),38.); vec3 c; float zari=0.;
   if(uC.x<.5){ c=t.rgb; zari=smoothstep(.10,.30,t.r-t.b)*smoothstep(.45,.7,t.g); }
   else { if(t.a<.5) discard; float wv=t.r; zari=t.g; vec3 body=mix(uCol1,uCol0,clamp(.25+1.1*wv,0.,1.)),edge=mix(uCol2*.6,uCol2,clamp(.2+1.2*wv,0.,1.)); c=mix(body,edge,t.b); c=mix(c,vec3(.93,.72,.30)*(.62+.7*wv),zari); }
-  float fold=clamp(.80+vF*5.,.5,1.15); c*=(.56+.5*nl)*fold; c+=mix(vec3(.25),vec3(1.,.86,.5),zari)*sp*(.25+zari*.7); c+=c*pow(1.-max(0.,dot(n,v)),2.5)*.25; o=vec4(c*uGrade.rgb,1.); }`;
+  float fold=uC.x<.5?clamp(.98+vF*.6,.82,1.08):clamp(.80+vF*5.,.5,1.15); c*=(uC.x<.5?.74+.4*nl:.56+.5*nl)*fold; c+=mix(vec3(.25),vec3(1.,.86,.5),zari)*sp*(.25+zari*.7); c+=c*pow(1.-max(0.,dot(n,v)),2.5)*.25; o=vec4(c*uGrade.rgb,1.); }`;
 /* still water with slow ripples */
 const WATERF = NOISE + `
 in vec3 vP; in vec2 vU; in vec4 vC; in vec4 vK; uniform vec3 uCam; uniform vec4 uFog; uniform vec4 uFogP; uniform vec4 uGrade; uniform float uT; uniform vec3 uZen; uniform vec3 uHor; out vec4 o;

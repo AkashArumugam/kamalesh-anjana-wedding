@@ -78,8 +78,8 @@ window.INVITE = {
 
   /* how scrolling feels, set separately for phones and computers.
      scrollPace: 1 is quick, higher is slower.  holdScrolls: when a section arrives it stays still for about this many full-screen scrolls; 0 = no pause */
-  scrollPace: { phone: 1.7, desktop: 2.8 },
-  holdScrolls: { phone: 1.2, desktop: 3 },
+  scrollPace: { phone: 0.55, desktop: 2.8 },
+  holdScrolls: { phone: 1.1, desktop: 3 },   // on phones a section never holds for more than two swipes
 
   /* Wording. These are drafts, so change anything you like. */
   words: {

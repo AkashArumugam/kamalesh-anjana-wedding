@@ -96,9 +96,9 @@ let tops = [], vh = innerHeight; const stages = scenes.map(s => $('.stage', s)),
 const HOLD = [0, .55, .38, .72, .60, .60, .62, .46/Math.max(1, fns.length), .56, .50, .50, .74, 1];
 /* how much scrolling the story takes: 1 is quick, higher is gentler (set in details.js) */
 const PHONE = matchMedia('(hover: none) and (pointer: coarse)').matches, tune = (v, usual) => { if (v && typeof v === 'object') v = v[PHONE ? 'phone' : 'desktop']; return v === undefined || isNaN(+v) ? usual : +v; };
-const PACE = clamp(tune(D.scrollPace, PHONE ? 1.7 : 2.8), .6, 5);
+const PACE = clamp(tune(D.scrollPace, PHONE ? .55 : 2.8), .3, 5);
 /* where the story stands still: once a section has arrived, it stays for a few scrolls before moving on (holdScrolls in details.js) */
-const REST = clamp(tune(D.holdScrolls, PHONE ? 1.2 : 3), 0, 8), STOPS = scenes.map((s, k) => k === 7 ? fns.map((f, i) => (i+.46)/fns.length) : k === 12 ? [.4] : k === 0 || (k === 10 && !photos.length) ? [] : [HOLD[k]]);
+const REST = clamp(tune(D.holdScrolls, PHONE ? 1.1 : 3), 0, 8), STOPS = scenes.map((s, k) => k === 7 ? fns.map((f, i) => (i+.46)/fns.length) : k === 12 ? [.4] : k === 0 || (k === 10 && !photos.length) ? [] : [HOLD[k]]);
 /* runs: how much of each scene's height moves the story. rest: the height of one hold */
 let runs = [], rest = 0;
 function layout(force) {
@@ -114,8 +114,36 @@ const timeAt = y => {
 };
 /* the scroll position for a moment of the story; a moment that holds is entered just inside its hold */
 const yAt = (k, q) => tops[k]+runs[k]*q+STOPS[k].reduce((a, s) => a+(q > s+1e-3 ? rest : q > s-1e-3 ? rest*.08 : 0), 0);
-let glideId = 0, glideEnd = 0; function glide(to, ms) { const from = scrollY, t0 = performance.now(), id = ++glideId; glideEnd = t0+ms+900; if (calm || ms < 50) { scrollTo(0, to); return; } const step = now => { if (id !== glideId) return; const t = clamp((now-t0)/ms), e = t < .5 ? 2*t*t : 1-Math.pow(-2*t+2, 2)/2; scrollTo(0, from+(to-from)*e); if (t < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+let glideId = 0, glideEnd = 0; function glide(to, ms) { const from = scrollY, t0 = performance.now(), id = ++glideId; glideEnd = t0+ms+900; swipe = null; waits = 0; if (calm || ms < 50) { scrollTo(0, to); return; } const step = now => { if (id !== glideId) return; const t = clamp((now-t0)/ms), e = t < .5 ? 2*t*t : 1-Math.pow(-2*t+2, 2)/2; scrollTo(0, from+(to-from)*e); if (t < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
 for (const ev of ['wheel', 'touchstart', 'keydown']) addEventListener(ev, () => { glideId++; glideEnd = 0; }, { passive: true });
+/* phones: one swipe plays one move to the next section, however hard or soft it is, and a section holds for two swipes at most.
+   While a swipe lasts the page scrolls as usual; the story just will not go past the next section, and when the swipe ends mid-way the rest plays by itself. */
+const STEP = PHONE && !calm, RESTS = [0, ...STOPS.flatMap((a, k) => a.map(q => k+q)), 12.9999], bottom = () => document.documentElement.scrollHeight-innerHeight;
+const nextRest = (t, dir) => dir > 0 ? RESTS.find(r => r > t+1e-3) ?? 12.9999 : [...RESTS].reverse().find(r => r < t-1e-3) ?? 0;
+const restAt = (t, dir) => t <= 0 ? 0 : t > 12.99 ? bottom() : yAt(Math.floor(t), t-Math.floor(t))+(dir < 0 ? rest*.84 : 0);
+let swipe = null, touching = false, movedAt = 0, heading = 1, seenY = 0, waits = 0;
+const goRest = (t, dir) => { const to = restAt(t, dir); if (Math.abs(to-scrollY) > 2) glide(to, clamp(1150*Math.abs(t-story), 500, 2000)); };
+if (STEP) {
+  addEventListener('touchstart', () => {
+    touching = true; let t = timeAt(scrollY);
+    if (swipe) { const v = clamp(t, swipe.lo, swipe.hi); if (v !== t) { scrollTo(0, restAt(v, v < t ? 1 : -1)); t = v; } }
+    swipe = { lo: nextRest(t, -1), hi: nextRest(t, 1), from: t, y: scrollY }; seenY = scrollY;
+  }, { passive: true });
+  for (const ev of ['touchend', 'touchcancel']) addEventListener(ev, e => { touching = e.touches.length > 0; movedAt = performance.now(); }, { passive: true });
+}
+/* the moment of the story to show for this scroll position, while swiping */
+function bySwipe(T, y, now) {
+  if (y !== seenY) { heading = y > seenY ? 1 : -1; movedAt = now; seenY = y; }
+  if (!swipe || now < glideEnd) return T;
+  const v = clamp(T, swipe.lo, swipe.hi); if (touching || now-movedAt < 90) return v;
+  /* the swipe is over */
+  const s = swipe, moved = Math.abs(y-s.y) > 24, resting = y >= bottom()-2 || RESTS.some(r => Math.abs(r-v) < 1e-3); swipe = null;
+  if (v !== T) { waits = 0; scrollTo(0, restAt(v, v < T ? 1 : -1)); seenY = scrollY; }
+  else if (!resting) { waits = 0; goRest(nextRest(v, heading), heading); }
+  else if (moved && Math.abs(v-s.from) < 1e-3) { if (++waits > 1) { waits = 0; goRest(nextRest(v, heading), heading); } }
+  else if (moved) waits = 0;
+  return v;
+}
 const go = (k, q = HOLD[k]) => { const to = yAt(k, q), d = Math.abs(to-scrollY)/vh/PACE; glide(to, clamp(700+d*260, 900, 3200)); };
 $$('[data-go]').forEach(b => b.addEventListener('click', () => go(+b.dataset.go))); $('#enter').addEventListener('click', () => { play(false); glide(yAt(1, HOLD[1]), 6200); });
 const menu = $('#menu'), menuBtn = $('#menuBtn'), menuItems = []; scenes.forEach((s, k) => { if (!s.dataset.name || (k === 10 && !photos.length)) return; const li = el('li'), b = el('button', '', s.dataset.name); b.type = 'button'; b.addEventListener('click', () => { openMenu(false); go(k); }); li.append(b); $('ul', menu).append(li); menuItems.push([k, b]); });
@@ -201,11 +229,11 @@ function pictures() {
 }
 function loop(now) {
   requestAnimationFrame(loop); if (document.hidden) { last = now; return; } const dt = Math.min(.1, (now-last)/1000); last = now;
-  const y = scrollY, T = timeAt(y); if (calm) smooth = Math.floor(T)+[0, .6, .38, .72, .6, .6, .62, (Math.floor((T-7)*fns.length)+.46)/fns.length, .56, .5, .5, .74, .99][Math.floor(T)];
+  const y = scrollY, T = STEP ? bySwipe(timeAt(y), y, now) : timeAt(y); if (calm) smooth = Math.floor(T)+[0, .6, .38, .72, .6, .6, .62, (Math.floor((T-7)*fns.length)+.46)/fns.length, .56, .5, .5, .74, .99][Math.floor(T)];
   else {
-    const gap = T-smooth; let step = gap*(1-Math.exp(-dt*(Math.abs(gap) > 3 ? 14 : 4)));
-    /* a hard flick cannot rush the story: it plays at most about one scene in two seconds (a little quicker on phones) (menu jumps and long scrollbar drags are free) */
-    if (now > glideEnd && Math.abs(gap) <= 3) { const k = clamp(Math.floor(smooth), 0, runs.length-1), most = (PHONE ? 1.35 : .9)*PACE*vh/runs[k]*dt; step = clamp(step, -most, most); }
+    const gap = T-smooth; let step = gap*(1-Math.exp(-dt*(Math.abs(gap) > 3 ? 14 : PHONE ? 9 : 4)));
+    /* a hard flick cannot rush the story: it plays at most about one scene in two seconds (quicker on phones, where it should follow the finger; menu jumps and long scrollbar drags are free) */
+    if (now > glideEnd && Math.abs(gap) <= 3) { const k = clamp(Math.floor(smooth), 0, runs.length-1), most = (PHONE ? 2 : .9)*PACE*vh/runs[k]*dt; step = clamp(step, -most, most); }
     smooth += step;
   }
   story = smooth;

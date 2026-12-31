@@ -76,7 +76,7 @@ window.INVITE = {
 
   song: 'music/song.mp3',
 
-  scrollPace: 1.6,     // how gently the story moves: 1 is quick, 1.6 needs 60% more scrolling, 2 needs double
+  scrollPace: 2.8,     // how gently the story moves: 1 is quick, 2.8 needs almost three times the scrolling, 3.5 is slower still
 
   /* Wording. These are drafts, so change anything you like. */
   words: {

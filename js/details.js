@@ -57,17 +57,18 @@ window.INVITE = {
     }
   ],
 
-  /* Up to 8 photos. alt describes the photo for guests who can't see it.
+  /* Up to 8 photos. small is an optional lighter copy for the turning ring.
+     alt describes the photo for guests who can't see it.
      focus keeps faces in view when a photo is cropped: 'across% down%' */
   album: [
-    { src: 'images/photo1.jpg', alt: 'The couple in garlands, smiling', focus: '50% 35%' },
-    { src: 'images/photo2.jpg', alt: 'The bride in a blue silk saree', focus: '50% 30%' },
-    { src: 'images/photo3.jpg', alt: 'The couple sharing a smile', focus: '50% 30%' },
-    { src: 'images/photo4.jpg', alt: 'The groom before a red curtain', focus: '60% 35%' },
-    { src: 'images/photo5.jpg', alt: 'The groom kneeling with flowers for the bride', focus: '50% 45%' },
-    { src: 'images/photo6.jpg', alt: 'The couple, foreheads together', focus: '50% 30%' },
-    { src: 'images/photo7.jpg', alt: 'The couple holding hands', focus: '50% 30%' },
-    { src: 'images/photo8.jpg', alt: 'Their hands joined, henna and bangles', focus: '50% 50%' },
+    { src: 'images/photo1.jpg', small: 'images/photo1-small.jpg', alt: 'The couple in garlands, smiling', focus: '50% 35%' },
+    { src: 'images/photo2.jpg', small: 'images/photo2-small.jpg', alt: 'The bride in a blue silk saree', focus: '50% 30%' },
+    { src: 'images/photo3.jpg', small: 'images/photo3-small.jpg', alt: 'The couple sharing a smile', focus: '50% 30%' },
+    { src: 'images/photo4.jpg', small: 'images/photo4-small.jpg', alt: 'The groom before a red curtain', focus: '60% 35%' },
+    { src: 'images/photo5.jpg', small: 'images/photo5-small.jpg', alt: 'The groom kneeling with flowers for the bride', focus: '50% 45%' },
+    { src: 'images/photo6.jpg', small: 'images/photo6-small.jpg', alt: 'The couple, foreheads together', focus: '50% 30%' },
+    { src: 'images/photo7.jpg', small: 'images/photo7-small.jpg', alt: 'The couple holding hands', focus: '50% 30%' },
+    { src: 'images/photo8.jpg', small: 'images/photo8-small.jpg', alt: 'Their hands joined, henna and bangles', focus: '50% 50%' },
   ],
 
   contacts: [

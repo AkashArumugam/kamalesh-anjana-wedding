@@ -105,6 +105,10 @@ window.World = function (canvas, opt = {}) {
   const KEEP = { card: 1, ribbon: 1 }, FAR = { house: 1, garden: 1, gopuram: 1, palm: 1, clouds: 1 };
   /* phones with little memory hold fewer pictures at once, and far-off ones at half size */
   W.lean = (navigator.deviceMemory || 8) <= 4;
+  /* pictures for later places are handed to the graphics chip one a frame, and never while the story is moving */
+  const PHONE = matchMedia('(hover: none) and (pointer: coarse)').matches; let view = [innerWidth, innerHeight], line = Promise.resolve();
+  const wanted = name => !W.ready || (envTex[W.env] && envTex[W.env].has(name));
+  const turn = name => wanted(name) ? null : (line = line.then(() => new Promise(r => { const look = () => W.moving && !wanted(name) ? setTimeout(look, 50) : requestAnimationFrame(r); look(); })));
   function load(name) {
     const x = tex(name); if (x.state) return x.p;
     /* pictures made on the page (the card, the couple's own photos) are never fetched */
@@ -112,7 +116,7 @@ window.World = function (canvas, opt = {}) {
     x.state = 1;
     return x.p = new Promise(res => {
       const im = new Image();
-      im.onload = async () => { try { if (im.decode) await im.decode().catch(() => {}); const r = kit.texture(im, { repeat: x.m.tile === 'xy' ? true : (x.m.tile || false), scale: W.lean && FAR[name] ? .5 : 1 }); x.t = r.t; x.state = 2; if (KEEP[name]) x.img = im; } catch (e) { console.warn(e); x.state = 3; } res(x); };
+      im.onload = async () => { try { if (im.decode) await im.decode().catch(() => {}); await turn(name); const r = kit.texture(im, { repeat: x.m.tile === 'xy' ? true : (x.m.tile || false), scale: W.lean && FAR[name] ? .5 : 1 }); x.t = r.t; x.state = 2; if (KEEP[name]) x.img = im; } catch (e) { console.warn(e); x.state = 3; } res(x); };
       im.onerror = () => { x.state = 3; res(x); }; im.src = 'art/' + name + '.webp';
     });
   }
@@ -130,7 +134,7 @@ window.World = function (canvas, opt = {}) {
     cam.fwd = [fx, fy, fz]; cam.right = [rx, 0, rz]; cam.up = [-rz * fy, rz * fx - rx * fz, rx * fy];
     cam.vp = m4.mul(m4.persp(cam.fov, cam.asp, .08, 400), m4.look(e, a));
   }
-  W.screenOf = p => { const q = m4.pt(cam.vp, p); if (q[3] <= 0) return null; return [(q[0] / q[3] * .5 + .5) * innerWidth, (1 - (q[1] / q[3] * .5 + .5)) * innerHeight]; };
+  W.screenOf = p => { const q = m4.pt(cam.vp, p); if (q[3] <= 0) return null; return [(q[0] / q[3] * .5 + .5) * view[0], (1 - (q[1] / q[3] * .5 + .5)) * view[1]]; };
 
   /* ---------- cards ---------- */
   let cards = [], curEnv = 'A'; const envTex = {};
@@ -186,10 +190,11 @@ window.World = function (canvas, opt = {}) {
   /* ---------- size ---------- */
   let builders = [], lastW = 0, lastH = 0;
   W.resize = () => {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2) * W.quality, w = Math.max(2, Math.round(innerWidth * dpr)), h = Math.max(2, Math.round(innerHeight * dpr));
+    /* measured from the canvas itself, which keeps its height while a phone's address bar slides away */
+    const cw = canvas.clientWidth || innerWidth, ch = canvas.clientHeight || innerHeight, dpr = Math.min(window.devicePixelRatio || 1, PHONE ? 1.75 : 2) * W.quality, w = Math.max(2, Math.round(cw * dpr)), h = Math.max(2, Math.round(ch * dpr)); view = [cw, ch];
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     cam.w = w; cam.h = h; cam.asp = w / h; cam.wide = cam.asp >= 1.25; cam.fov = lerp(56, 39, ramp(cam.asp, .7, 1.6)) * Math.PI / 180;
-    if (innerWidth !== lastW || Math.abs(innerHeight - lastH) > 130) { lastW = innerWidth; lastH = innerHeight; rebuild(); }
+    if (cw !== lastW || Math.abs(ch - lastH) > 130) { lastW = cw; lastH = ch; rebuild(); }
   };
   function rebuild() { cards = []; W.cards = cards; for (const k in envTex) envTex[k] = new Set(); for (const b of builders) b(); }
   W.rebuild = rebuild;

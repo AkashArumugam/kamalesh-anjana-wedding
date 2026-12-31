@@ -97,14 +97,16 @@ body:not(.loading) #loader { opacity: 0; visibility: hidden; }
 .swing { gap: 8px; } .swing.low::before { height: 45%; }
 
 /* ---------- 7 functions, woven on silk ---------- */
-.fn { justify-content: center; gap: 5px; padding: 80px 18.5vw 60px; color: #fff6e2; text-shadow: 0 1px 10px rgba(0, 0, 0, .5); background: radial-gradient(ellipse 46vw 42vh at 50% 51%, rgba(20, 4, 8, calc(.34 * var(--veil, 0))) 30%, transparent); }
+.fn { justify-content: center; gap: 5px; padding: 80px 18.5vw 60px; color: #fff6e2; text-shadow: 0 1px 10px rgba(0, 0, 0, .5); }
+.fn::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: var(--veil, 0); background: radial-gradient(ellipse 46vw 42vh at 50% 51%, rgba(20, 4, 8, .34) 30%, transparent); }
 .fn .ta { font: 600 22px/1.3 var(--tamil); color: var(--pale); }
 .fn h2 { font: 400 clamp(54px, 15vw, 88px)/1 var(--script); color: #ffe9b4; padding-top: .08em; }
 .fn .line { font-size: 19px; font-style: italic; margin-bottom: 8px; }
 .fn dl { margin: 0; display: grid; gap: 8px; } .fn dl div { display: grid; } .fn dt { font: 700 12.5px/1.3 var(--display); letter-spacing: .26em; text-transform: uppercase; color: #f2c66a; } .fn dd { margin: 0; font-size: 21px; font-weight: 600; line-height: 1.26; text-wrap: balance; } .fn dd span { display: block; } .fn dd .todo { display: inline; border-color: rgba(251, 227, 164, .75); }
 
 /* ---------- 9 ticket and clock ---------- */
-.date { justify-content: center; gap: 18px; background: radial-gradient(ellipse at 50% 52%, rgba(253, 246, 231, calc(.86 * var(--veil, 0))), rgba(253, 246, 231, calc(.5 * var(--veil, 0))) 52%, transparent 76%); }
+.date { justify-content: center; gap: 18px; }
+.date::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: var(--veil, 0); background: radial-gradient(ellipse at 50% 52%, rgba(253, 246, 231, .86), rgba(253, 246, 231, .5) 52%, transparent 76%); }
 .ticket { display: flex; width: min(356px, 100%); min-height: 150px; color: var(--ink); text-align: left; filter: drop-shadow(0 14px 20px rgba(90, 50, 10, .3)); transform-style: preserve-3d; }
 .ticket > div { background: linear-gradient(160deg, #fffaf0, #f6e6c0); padding: 16px 18px; }
 .stub { display: grid; place-content: center; justify-items: center; width: 35%; border-radius: 14px 0 0 14px; -webkit-mask: radial-gradient(circle at 100% 0, transparent 10px, #000 11px) top / 100% 51% no-repeat, radial-gradient(circle at 100% 100%, transparent 10px, #000 11px) bottom / 100% 51% no-repeat; mask: radial-gradient(circle at 100% 0, transparent 10px, #000 11px) top / 100% 51% no-repeat, radial-gradient(circle at 100% 100%, transparent 10px, #000 11px) bottom / 100% 51% no-repeat; background: linear-gradient(160deg, #a51f36, #6b0d1c) !important; color: var(--pale); text-align: center; }
@@ -122,7 +124,8 @@ body:not(.loading) #loader { opacity: 0; visibility: hidden; }
 @keyframes ft { to { transform: rotateX(-90deg); } } @keyframes fb { to { transform: rotateX(0); } }
 
 /* ---------- 10 album ---------- */
-.album { justify-content: center; gap: 10px; background: radial-gradient(ellipse at 50% 50%, rgba(253, 246, 231, calc(.8 * var(--veil, 0))), rgba(253, 246, 231, calc(.4 * var(--veil, 0))) 54%, transparent 78%); }
+.album { justify-content: center; gap: 10px; }
+.album::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: var(--veil, 0); background: radial-gradient(ellipse at 50% 50%, rgba(253, 246, 231, .8), rgba(253, 246, 231, .4) 54%, transparent 78%); }
 .ringWrap { width: 100%; max-width: none !important; height: min(54vh, 430px); display: grid; place-items: center; perspective: 1000px; cursor: grab; touch-action: pan-y; } .ringWrap:active { cursor: grabbing; }
 .ring { position: relative; width: var(--w); height: var(--h); --w: min(52vw, 250px, 33vh); --h: calc(var(--w) * 1.27); transform-style: preserve-3d; }
 .card { position: absolute; inset: 0; padding: 10px; border: 0; cursor: pointer; border-radius: 6px; background: linear-gradient(135deg, #fbe7ae, #c4902f 30%, #f6d88c 52%, #b47c22 74%, #f8dc94); box-shadow: 0 0 0 1px #9a6a1c, 0 20px 30px rgba(90, 50, 10, .36); backface-visibility: visible; }
@@ -151,7 +154,7 @@ body:not(.loading) #loader { opacity: 0; visibility: hidden; }
 
 /* if 3D is unavailable the page still reads well */
 body.flat { background: radial-gradient(circle at 50% 26%, #fffaf0, var(--cream) 70%) fixed; } body.flat #world { display: none; }
-body.flat .stage { justify-content: center; } body.flat #greeting { position: static; width: auto; height: auto; clip-path: none; white-space: normal; max-width: 420px; margin-bottom: 18px; font: 600 clamp(26px, 7vw, 34px)/1.2 var(--display); color: var(--maroon); } body.flat .fn { color: var(--ink); text-shadow: none; background: none; } body.flat .fn h2 { color: var(--maroon); } body.flat .fn .ta { color: var(--maroon); } body.flat .fn dt { color: var(--gold); }
+body.flat .stage { justify-content: center; } body.flat #greeting { position: static; width: auto; height: auto; clip-path: none; white-space: normal; max-width: 420px; margin-bottom: 18px; font: 600 clamp(26px, 7vw, 34px)/1.2 var(--display); color: var(--maroon); } body.flat .fn { color: var(--ink); text-shadow: none; } body.flat .fn::before { display: none; } body.flat .fn h2 { color: var(--maroon); } body.flat .fn .ta { color: var(--maroon); } body.flat .fn dt { color: var(--gold); }
 
 /* ---------- wide screens ---------- */
 @media (min-aspect-ratio: 5/4) {
@@ -174,3 +177,14 @@ body.flat .stage { justify-content: center; } body.flat #greeting { position: st
 @media (max-height: 700px) and (max-aspect-ratio: 5/4) { body { font-size: 18px; } .stage { padding-top: 66px; } .gold, .glass { min-height: 46px; } .fn dd { font-size: 19px; } .names { font-size: clamp(52px, 16vw, 84px); } }
 @media (prefers-reduced-motion: reduce) { .chev, .bloom, .bars i, .flip.go .ft, .flip.go .fb { animation: none !important; } }
 #initials { white-space: nowrap; font-size: 15px; letter-spacing: -.01em; }
+
+/* ---------- kept light so moves stay smooth ---------- */
+.stage.on::before, .stage.on::after { will-change: opacity; }
+@media (hover: none) and (pointer: coarse) {
+  .round, .glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(253, 246, 231, .92); }
+  .leaf { filter: none; }
+}
+@media (hover: none) and (pointer: coarse) {
+  .ticket { filter: none; border-radius: 14px; box-shadow: 0 14px 22px -8px rgba(90, 50, 10, .34); }
+  .flip { filter: none; border-radius: 12px; box-shadow: 0 9px 14px -5px rgba(90, 30, 20, .4); }
+}

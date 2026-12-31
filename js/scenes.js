@@ -238,8 +238,8 @@ window.World = function (canvas, opt) {
     B.plank = card({ t: 'swing', x: 0, y: -L, z: .06, par, ay: 204 / 384, w: 2.13 * sw });
     for (const s of [-1, 1]) lampAt(s * (hx + .2), 0, ZS + 1.2, .9);
   }
-  const CAM_B = [[2.5, 0, 1.7, 4.2, 0, 1.75, -5], [3.0, 0, 1.68, 1.6, 0, 1.5, -5, 1.4, -.6], [3.72, 0, 1.62, -1.15, 0, 1.36, -5.2, 1.15, -1.3, -.3], [4.12, 0, 1.64, -6.4, 0, 1.66, -13, 1.75, -1.5, -5.2], [4.6, 0, 1.66, -8.6, 0, 1.6, -13, 1.85, -1.8, -6.3], [4.84, 0, 1.66, -9.4, 0, 1.62, -13, 1.85, -1.3, -7.2], [5.06, 0, 1.66, -15.4, 0, 1.66, -25, 1.75, 0, -15.4],
-    [5.6, 0, 1.66, -20.6, 0, 1.6, -25, 1.85, 1.8, -18.3], [5.84, 0, 1.66, -21.4, 0, 1.62, -25, 1.85, 1.3, -19.2], [6.06, 0, 1.66, -27.4, 0, 1.6, -33.5, 1.5, 0, -27.4], [6.62, 0, 1.6, -28.6, 0, .96, -33.5, 1.6, -1.55, -27.5], [7.0, 0, 1.6, -29.2, 0, 1.0, -33.5, 1.6, -1.55, -27.9], [7.3, 0, 1.6, -29.4, 0, 1.0, -33.5, 1.6, -1.55, -28]];
+  const CAM_B = [[2.5, 0, 1.7, 4.2, 0, 1.75, -5], [3.0, 0, 1.68, 1.6, 0, 1.5, -5, 1.4, -.6], [3.72, 0, 1.62, -1.15, 0, 1.36, -5.2, 1.15, -1.3, -.3], [4.15, 0, 1.64, -5.6, 0, 1.66, -13, 1.75, -1.5, -4.2], [4.6, 0, 1.66, -8.6, 0, 1.6, -13, 1.85, -1.8, -6.3], [4.8, 0, 1.66, -10, 0, 1.62, -16, 1.8, -1.2, -8], [5.0, 0, 1.66, -13.4, 0, 1.65, -22, 1.75, 0, -12.4], [5.2, 0, 1.66, -16.8, 0, 1.66, -25, 1.75, .9, -15.8],
+    [5.6, 0, 1.66, -20.6, 0, 1.6, -25, 1.85, 1.8, -18.3], [5.8, 0, 1.66, -22, 0, 1.62, -28, 1.8, 1.2, -20], [6.0, 0, 1.66, -25.2, 0, 1.6, -33.5, 1.6, 0, -24.4], [6.2, 0, 1.64, -27.3, 0, 1.4, -33.5, 1.55, -.8, -26.4], [6.62, 0, 1.6, -28.6, 0, .96, -33.5, 1.6, -1.55, -27.5], [7.0, 0, 1.6, -29.2, 0, 1.0, -33.5, 1.6, -1.55, -27.9], [7.3, 0, 1.6, -29.4, 0, 1.0, -33.5, 1.6, -1.55, -28]];
   function frameB(T, time, dt, ptr) {
     Object.assign(look, { fog: [1, .94, .82, .034], fogP: [5, .8, 0, 0], grade: [1, .99, .955, 1], zen: [.58, .80, .94], hor: [1, .93, .80], sunD: [-.5, .4, -.76], sunC: [1, .9, .7, 1] });
     B.doors.forEach((d, i) => {
@@ -399,12 +399,16 @@ window.World = function (canvas, opt) {
   /* =====================================================================
      camera and the frame
      ===================================================================== */
+  /* the camera runs through its stops on one unbroken curve: it never brakes at a stop, and never swings past one */
   function camAt(keys, T, ptr) {
     let i = 0; while (i < keys.length - 2 && T >= keys[i + 1][0]) i++;
-    const a = keys[i], b = keys[i + 1], t = ease((T - a[0]) / (b[0] - a[0])), wk = cam.wide ? ramp(cam.asp, 1.2, 1.5) : 0;
+    const n = keys.length, K = [keys[Math.max(0, i - 1)], keys[i], keys[i + 1], keys[Math.min(n - 1, i + 2)]], wk = cam.wide ? ramp(cam.asp, 1.2, 1.5) : 0;
     /* a stop as seen on this screen: wide screens look level and a little to one side, from further back */
     const at = (k, j) => j === 3 && k[9] !== undefined ? lerp(k[3], k[9], wk) : j === 5 && k[7] !== undefined ? lerp(k[5], k[7], wk) : j === 4 && k[8] !== undefined ? lerp(k[4], k[8], wk) : k[j];
-    for (let k = 0; k < 3; k++) { cam.eye[k] = lerp(at(a, 1 + k), at(b, 1 + k), t); cam.look[k] = lerp(at(a, 4 + k), at(b, 4 + k), t); }
+    const h0 = K[1][0] - K[0][0], h1 = K[2][0] - K[1][0], h2 = K[3][0] - K[2][0], u = clamp((T - K[1][0]) / h1), v = 1 - u;
+    const slope = (ha, hb, da, db) => !ha ? db : !hb ? da : da * db <= 0 ? 0 : 3 * (ha + hb) / ((2 * hb + ha) / da + (hb + 2 * ha) / db);
+    const run = j => { const a = at(K[0], j), b = at(K[1], j), c = at(K[2], j), d = at(K[3], j), s0 = h0 ? (b - a) / h0 : 0, s1 = (c - b) / h1, s2 = h2 ? (d - c) / h2 : 0; return b * v * v * (1 + 2 * u) + c * u * u * (3 - 2 * u) + h1 * (slope(h0, h1, s0, s1) * u * v * v - slope(h1, h2, s1, s2) * u * u * v); };
+    for (let k = 0; k < 3; k++) { cam.eye[k] = run(1 + k); cam.look[k] = run(4 + k); }
     const pk = W.still ? 0 : 1; cam.eye[0] += ptr.sx * .18 * pk; cam.eye[1] += ptr.sy * .07 * pk; cam.look[0] += ptr.sx * .05 * pk;
     setCam();
   }
@@ -414,7 +418,7 @@ window.World = function (canvas, opt) {
     const env = T < 2.5 ? 'A' : T < CUT ? 'B' : 'D'; W.env = env;
     /* fetch the next place's pictures a little before they are needed */
     const want = env === 'A' ? (T > 1.4 ? 'AB' : 'A') : env === 'B' ? (T < 3.3 ? 'BA' : T > 6.1 ? 'BD' : 'B') : (T < 8.3 ? 'DB' : 'D');
-    if (want !== W.want) { W.want = want; for (const e of want) W.loadEnv(e); W.keepOnly([...want]); }
+    if (want !== W.want && !W.warming) { W.want = want; for (const e of want) W.loadEnv(e); W.keepOnly([...want]); }
     if (env === 'A') { camAt(CAM_A, T, ptr); frameA(T, time, dt, ptr); } else if (env === 'B') { camAt(CAM_B, T, ptr); frameB(T, time, dt, ptr); } else { camAt(CAM_D, T, ptr); frameD(T, time, dt, ptr); }
     const list = W.cards;
     for (let i = 0; i < list.length; i++) { const c = list[i]; if (c.env !== env) continue; if (c.special) { special(0, drawWater, true); continue; } emit(c, time); }
@@ -429,6 +433,12 @@ window.World = function (canvas, opt) {
     /* a page opened straight from a folder cannot hand its pictures to the graphics chip: say so and let the plain version show */
     if (![...W.envTex.A].some(n => tex(n).state === 2)) throw new Error('The pictures could not be read. Open the site through a web address, not as a file.');
     W.ready = true; W.loadEnv('B').then(() => { if (!W.lean) W.loadEnv('D'); });
+  };
+  /* draw each kind of scene once behind the loading screen, so nothing has to be prepared in the middle of a move */
+  W.warm = () => {
+    const p = [...bird.p], keep = { env: bird.env, face: bird.face, fly: bird.fly }, still = { on: false, x: 0, y: 0, vx: 0, vy: 0, sx: 0, sy: 0 };
+    W.warming = true; try { for (const T of [2.38, 4.6, 8.56, 12.4]) W.frame(T, 0, 0, still); } catch (e) { console.warn(e); }
+    W.warming = false; Object.assign(bird, keep); bird.p.splice(0, 3, ...p); W.frame(0, 0, 0, still);
   };
   W.setPlate = c => { W.setCanvas('plate', c); };
   W.setNames = () => {};

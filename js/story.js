@@ -67,7 +67,7 @@ function tick(quick) {
 const photos = D.album.length ? D.album.slice(0, 8) : D.preview ? Array.from({ length: 5 }, (_, i) => ({ stand: i, alt: `Photo ${i+1} goes here` })) : [], ring = $('#ring'), cards = [];
 let spin = 0, spinV = 0, shown = 0;
 function buildAlbum() {
-  photos.forEach((p, i) => { const b = el('button', 'card'); b.type = 'button'; const im = el('img'); im.alt = p.alt || `Photo ${i+1}`; im.draggable = false; im.decoding = 'async'; p.url = p.src || 'art/ph-photo.webp'; im.src = p.url; if (p.focus) im.style.objectPosition = p.focus; b.append(im); b.addEventListener('click', () => { if (dragged < 9) openPhoto(i); }); ring.append(b); cards.push(b); });
+  photos.forEach((p, i) => { const b = el('button', 'card'); b.type = 'button'; const im = el('img'); im.alt = p.alt || `Photo ${i+1}`; im.draggable = false; im.decoding = 'async'; p.url = p.src || 'art/ph-photo.webp'; im.src = p.small || p.url; if (p.focus) im.style.objectPosition = p.focus; b.append(im); b.addEventListener('click', () => { if (dragged < 9) openPhoto(i); }); ring.append(b); cards.push(b); });
   const n = Math.max(photos.length, 3), lay = () => { const w = ring.offsetWidth, r = Math.max(w*.62/Math.tan(Math.PI/n), w*.62); ring.dataset.r = r; cards.forEach((c, i) => { c.style.transform = `rotateY(${i*360/photos.length}deg) translateZ(${r}px)`; }); }; lay(); addEventListener('resize', lay);
 }
 const box = $('#box'); const openPhoto = i => { shown = (i+photos.length)%photos.length; $('#boxImg').src = photos[shown].url; $('#boxImg').alt = cards[shown].firstChild.alt; $('#boxCount').textContent = `${shown+1} / ${photos.length}`; if (!box.open) box.showModal(); };
@@ -105,7 +105,7 @@ function layout(force) {
   const h = innerHeight, w = innerWidth; if (!force && w === layout.w && Math.abs(h-vh) < 130) return; layout.w = w; vh = h; rest = calm ? 0 : Math.round(REST*Math.max(vh, 730));
   let y = 0; tops = []; runs = [];
   scenes.forEach((s, i) => { const end = i === scenes.length-1, len = +s.dataset.len/100, run = Math.round((end ? len-1 : len)*PACE*vh), H = run+STOPS[i].length*rest+(end ? vh : 0); s.style.height = H+'px'; tops.push(y); runs.push(run); y += H; });
-  if (world) world.resize();
+  if (world) { world.resize(); if (STEP) park = 1; }
 }
 const timeAt = y => {
   let k = 0; while (k < tops.length-1 && y >= tops[k+1]) k++; let d = y-tops[k];
@@ -114,38 +114,34 @@ const timeAt = y => {
 };
 /* the scroll position for a moment of the story; a moment that holds is entered just inside its hold */
 const yAt = (k, q) => tops[k]+runs[k]*q+STOPS[k].reduce((a, s) => a+(q > s+1e-3 ? rest : q > s-1e-3 ? rest*.08 : 0), 0);
-let glideId = 0, glideEnd = 0; function glide(to, ms) { const from = scrollY, t0 = performance.now(), id = ++glideId; glideEnd = t0+ms+900; swipe = null; waits = 0; if (calm || ms < 50) { scrollTo(0, to); return; } const step = now => { if (id !== glideId) return; const t = clamp((now-t0)/ms), e = t < .5 ? 2*t*t : 1-Math.pow(-2*t+2, 2)/2; scrollTo(0, from+(to-from)*e); if (t < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
-for (const ev of ['wheel', 'touchstart', 'keydown']) addEventListener(ev, () => { glideId++; glideEnd = 0; }, { passive: true });
+/* ---------- moving between sections ----------
+   A move is one continuous flight of the story: it starts at whatever speed the story already has, and lands gently. */
+let flight = null, vel = 0;
+function fly(to, ms) { flight = { a: smooth, v: vel, b: to, t: 0, s: ms/1000 }; }
 /* phones: one swipe plays one move to the next section, however hard or soft it is, and a section holds for two swipes at most.
-   While a swipe lasts the page scrolls as usual; the story just will not go past the next section, and when the swipe ends mid-way the rest plays by itself. */
+   Swipes only decide when to leave; the page's own scroll position is put back in step unseen, once the finger and the momentum are done. */
 const STEP = PHONE && !calm, RESTS = [0, ...STOPS.flatMap((a, k) => a.map(q => k+q)), 12.9999], bottom = () => document.documentElement.scrollHeight-innerHeight;
 const nextRest = (t, dir) => dir > 0 ? RESTS.find(r => r > t+1e-3) ?? 12.9999 : [...RESTS].reverse().find(r => r < t-1e-3) ?? 0;
 const restAt = (t, dir) => t <= 0 ? 0 : t > 12.99 ? bottom() : yAt(Math.floor(t), t-Math.floor(t))+(dir < 0 ? rest*.84 : 0);
-let swipe = null, touching = false, movedAt = 0, heading = 1, seenY = 0, waits = 0;
-const goRest = (t, dir) => { const to = restAt(t, dir); if (Math.abs(to-scrollY) > 2) glide(to, clamp(1150*Math.abs(t-story), 500, 2000)); };
+let spot = 0, park = 0, swipe = null, touching = false, movedAt = 0, seenY = 0, waits = 0;
+function parkNow() { scrollTo(0, restAt(spot, park)); seenY = scrollY; park = 0; }
+function depart(dir) { const b = nextRest(spot, dir); if (Math.abs(b-spot) < 1e-3) return; spot = b; park = dir; waits = 0; fly(b, clamp(850+780*Math.abs(b-smooth), 1150, 2300)); }
+function onSwipe(y, now) {
+  if (y !== seenY) { if (!swipe) swipe = { y: seenY, done: false }; movedAt = now; seenY = y; }
+  if (swipe && !swipe.done) { const d = y-swipe.y, raw = timeAt(y); if (Math.abs(d) > 24 && (d > 0 ? raw > spot+1e-3 : raw < spot-1e-3)) { swipe.done = true; depart(d > 0 ? 1 : -1); } }
+  if (touching || now-movedAt < 110) return;
+  if (swipe) { const d = y-swipe.y; if (!swipe.done && Math.abs(d) > 24 && ++waits > 1) depart(d > 0 ? 1 : -1); swipe = null; }
+  if (park) parkNow();
+}
 if (STEP) {
-  addEventListener('touchstart', () => {
-    touching = true; let t = timeAt(scrollY);
-    if (swipe) { const v = clamp(t, swipe.lo, swipe.hi); if (v !== t) { scrollTo(0, restAt(v, v < t ? 1 : -1)); t = v; } }
-    swipe = { lo: nextRest(t, -1), hi: nextRest(t, 1), from: t, y: scrollY }; seenY = scrollY;
-  }, { passive: true });
+  addEventListener('touchstart', () => { touching = true; if (park) parkNow(); seenY = scrollY; swipe = { y: seenY, done: false }; }, { passive: true });
   for (const ev of ['touchend', 'touchcancel']) addEventListener(ev, e => { touching = e.touches.length > 0; movedAt = performance.now(); }, { passive: true });
-}
-/* the moment of the story to show for this scroll position, while swiping */
-function bySwipe(T, y, now) {
-  if (y !== seenY) { heading = y > seenY ? 1 : -1; movedAt = now; seenY = y; }
-  if (!swipe || now < glideEnd) return T;
-  const v = clamp(T, swipe.lo, swipe.hi); if (touching || now-movedAt < 90) return v;
-  /* the swipe is over */
-  const s = swipe, moved = Math.abs(y-s.y) > 24, resting = y >= bottom()-2 || RESTS.some(r => Math.abs(r-v) < 1e-3); swipe = null;
-  if (v !== T) { waits = 0; scrollTo(0, restAt(v, v < T ? 1 : -1)); seenY = scrollY; }
-  else if (!resting) { waits = 0; goRest(nextRest(v, heading), heading); }
-  else if (moved && Math.abs(v-s.from) < 1e-3) { if (++waits > 1) { waits = 0; goRest(nextRest(v, heading), heading); } }
-  else if (moved) waits = 0;
-  return v;
-}
-const go = (k, q = HOLD[k]) => { const to = yAt(k, q), d = Math.abs(to-scrollY)/vh/PACE; glide(to, clamp(700+d*260, 900, 3200)); };
-$$('[data-go]').forEach(b => b.addEventListener('click', () => go(+b.dataset.go))); $('#enter').addEventListener('click', () => { play(false); glide(yAt(1, HOLD[1]), 6200); });
+} else for (const ev of ['wheel', 'touchstart', 'keydown']) addEventListener(ev, () => { if (flight) { flight = null; scrollTo(0, yAt(Math.floor(smooth), smooth-Math.floor(smooth))); } }, { passive: true });
+const go = (k, q = HOLD[k], ms) => {
+  if (calm) return scrollTo(0, yAt(k, q)); const to = Math.min(k+q, 12.9999); fly(to, ms || clamp(900+Math.abs(to-smooth)*420, 1300, 3400));
+  if (STEP) { spot = to; park = 1; swipe = null; waits = 0; } else scrollTo(0, yAt(k, q));
+};
+$$('[data-go]').forEach(b => b.addEventListener('click', () => go(+b.dataset.go))); $('#enter').addEventListener('click', () => { play(false); go(1, HOLD[1], 3400); });
 const menu = $('#menu'), menuBtn = $('#menuBtn'), menuItems = []; scenes.forEach((s, k) => { if (!s.dataset.name || (k === 10 && !photos.length)) return; const li = el('li'), b = el('button', '', s.dataset.name); b.type = 'button'; b.addEventListener('click', () => { openMenu(false); go(k); }); li.append(b); $('ul', menu).append(li); menuItems.push([k, b]); });
 const openMenu = on => { menu.hidden = !on; menuBtn.setAttribute('aria-expanded', on); if (on) menuItems[0][1].focus({ preventScroll: true }); }; menuBtn.addEventListener('click', () => openMenu(menu.hidden)); addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { openMenu(false); menuBtn.focus(); } }); addEventListener('pointerdown', e => { if (!menu.hidden && !e.target.closest('#menu, #menuBtn')) openMenu(false); });
 
@@ -189,7 +185,7 @@ addEventListener('click', e => { if (!world || !world.ready || dragged > 12 || e
 $('#pushSwing').addEventListener('click', () => world && world.push(swingSide = -swingSide)); let swingSide = .8; const floatBtn = $('#floatLamp'); floatBtn.addEventListener('click', () => { if (!world) return; for (let k = 0; k < 3; k++) setTimeout(() => world.floatLamp(), k*260); });
 
 /* ---------- start ---------- */
-let world = null, smooth = 0, lastY = 0, lastT = 0, t0 = 0, last = 0, slow = 0, seen = 0;
+let world = null, smooth = 0, t0 = 0, last = 0, slow = 0, seen = 0;
 const ready = () => { document.body.classList.remove('loading'); };
 async function begin() {
   const all = [first, second, guest, W.plateTamil, W.plateEveryone, ...W.ribbon, 'அன்புடன் Aa'].join(' ');
@@ -205,7 +201,7 @@ async function begin() {
       world.setPlate(Art.card(world.image('card'), everyone, { tamil: W.plateTamil, kind: W.plateKind, dear: W.plateDear, line: W.plateLine }));
       const silk = world.image('ribbon'); world.setRibbon(narrow => Art.banner(silk, `${first} & ${second}`, W.ribbon, narrow));
       if (fns.length) world.setSilks(fns.map(f => f.silk));
-      pictures();
+      pictures(); world.warm();
     }
   } catch (e) { console.error(e); world = null; }
   if (!world) document.body.classList.add('flat'); layout(true); addEventListener('resize', () => layout(false)); addEventListener('orientationchange', () => setTimeout(() => layout(true), 250));
@@ -229,21 +225,32 @@ function pictures() {
 }
 function loop(now) {
   requestAnimationFrame(loop); if (document.hidden) { last = now; return; } const dt = Math.min(.1, (now-last)/1000); last = now;
-  const y = scrollY, T = STEP ? bySwipe(timeAt(y), y, now) : timeAt(y); if (calm) smooth = Math.floor(T)+[0, .6, .38, .72, .6, .6, .62, (Math.floor((T-7)*fns.length)+.46)/fns.length, .56, .5, .5, .74, .99][Math.floor(T)];
+  const y = scrollY;
+  if (calm) { const T = timeAt(y); smooth = Math.floor(T)+[0, .6, .38, .72, .6, .6, .62, (Math.floor((T-7)*fns.length)+.46)/fns.length, .56, .5, .5, .74, .99][Math.floor(T)]; }
   else {
-    const gap = T-smooth; let step = gap*(1-Math.exp(-dt*(Math.abs(gap) > 3 ? 14 : PHONE ? 9 : 4)));
-    /* a hard flick cannot rush the story: it plays at most about one scene in two seconds (quicker on phones, where it should follow the finger; menu jumps and long scrollbar drags are free) */
-    if (now > glideEnd && Math.abs(gap) <= 3) { const k = clamp(Math.floor(smooth), 0, runs.length-1), most = (PHONE ? 2 : .9)*PACE*vh/runs[k]*dt; step = clamp(step, -most, most); }
-    smooth += step;
+    if (STEP) onSwipe(y, now);
+    if (flight) {
+      const f = flight; if (!f.t) f.t = now-dt*1000; const s = clamp((now-f.t)/1000/f.s), p = 1-s, was = smooth;
+      smooth = f.a+f.v*f.s*s*p*p*p+(f.b-f.a)*s*s*(6-8*s+3*s*s); vel = (smooth-was)/Math.max(dt, .001); if (s >= 1) { smooth = f.b; vel = 0; flight = null; }
+    } else if (STEP) { smooth = spot; vel = 0; }
+    else {
+      /* computers: the story follows the scroll like a weight on a spring, so separate wheel clicks melt into one movement. It plays at most about one scene in two seconds */
+      const T = timeAt(y), gap = T-smooth;
+      if (Math.abs(gap) > 3) { smooth += gap*(1-Math.exp(-dt*14)); vel = 0; }
+      else {
+        const k = clamp(Math.floor(smooth), 0, runs.length-1), soft = .36, w = 2/soft, x = w*dt, e = 1/(1+x+.48*x*x+.235*x*x*x), most = .9*PACE*vh/runs[k]*soft, c = clamp(smooth-T, -most, most), goal = smooth-c, m = (vel+w*c)*dt;
+        vel = (vel-w*m)*e; let to = goal+(c+m)*e; if ((gap > 0) === (to > T)) { to = T; vel = 0; } smooth = to;
+      }
+    }
   }
   story = smooth;
   ptr.on = ptr.down || now-ptr.last < 160; const d = Math.exp(-dt*6); ptr.vx *= d; ptr.vy *= d; ptr.sx += (ptr.tx-ptr.sx)*(1-Math.exp(-dt*3.2)); ptr.sy += (ptr.ty-ptr.sy)*(1-Math.exp(-dt*3.2));
-  if (world && world.ready) { world.wind = (world.wind || 0)*Math.exp(-dt*2)+clamp((T === lastT ? 0 : y-lastY)*.02, -2, 2)*dt*3; try { world.frame(smooth, calm ? 12 : (now-t0)/1000, calm ? 1 : dt, ptr); } catch (e) { console.error(e); world = null; document.body.classList.add('flat'); }
+  if (world && world.ready) { world.wind = (world.wind || 0)*Math.exp(-dt*2)+clamp(vel*1.3, -2, 2)*dt*3; world.moving = !!flight || Math.abs(vel) > .02; try { world.frame(smooth, calm ? 12 : (now-t0)/1000, calm ? 1 : dt, ptr); } catch (e) { console.error(e); world = null; document.body.classList.add('flat'); }
     /* keep it smooth: draw fewer pixels on slower phones */
-    if (seen++ > 50 && world) { slow = slow*.97+dt*.03; if (seen%70 === 0 && slow > .026 && world.quality > .52) { world.quality *= .84; world.resize(); slow = .016; } } }
-  lastY = y; lastT = T; page(smooth, dt);
+    if (seen++ > 50 && world) { slow = slow*.97+dt*.03; if (seen > 120 && !world.moving && slow > .024 && world.quality > .52) { world.quality *= .84; world.resize(); slow = .016; seen = 60; } } }
+  page(smooth, dt);
   const bb = $('#bubble'), show = now < bubbleUntil && world; bb.classList.toggle('on', !!show); if (show) { const p = world.screenOf(world.bird.p), w = bb.offsetWidth; bb.style.transform = `translate(${clamp(p[0]-w/2, 10, innerWidth-w-10)}px, ${clamp(p[1]-92, 70, innerHeight-90)}px)`; }
 }
-window.INVITE_DEBUG = { get T() { return story; }, jump: t => { const k = Math.min(12, Math.floor(t)); scrollTo(0, yAt(k, t-k)); smooth = t; }, get world() { return world; } };
+window.INVITE_DEBUG = { get T() { return story; }, jump: t => { const k = Math.min(12, Math.floor(t)); scrollTo(0, yAt(k, t-k)); smooth = spot = t; vel = park = 0; flight = swipe = null; seenY = scrollY; }, get world() { return world; } };
 begin();
 })();

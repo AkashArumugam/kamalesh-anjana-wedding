@@ -76,8 +76,10 @@ window.INVITE = {
 
   song: 'music/song.mp3',
 
-  scrollPace: 2.8,     // how gently the story moves: 1 is quick, 2.8 needs almost three times the scrolling, 3.5 is slower still
-  holdScrolls: 3,      // when a section arrives it stays still for about this many full-screen scrolls; 0 = no pause
+  /* how scrolling feels, set separately for phones and computers.
+     scrollPace: 1 is quick, higher is slower.  holdScrolls: when a section arrives it stays still for about this many full-screen scrolls; 0 = no pause */
+  scrollPace: { phone: 1.7, desktop: 2.8 },
+  holdScrolls: { phone: 1.2, desktop: 3 },
 
   /* Wording. These are drafts, so change anything you like. */
   words: {

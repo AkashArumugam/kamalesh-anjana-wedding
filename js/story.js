@@ -95,9 +95,10 @@ const scenes = $$('.scene'); if (!photos.length) scenes[10].dataset.len = 25;
 let tops = [], vh = innerHeight; const stages = scenes.map(s => $('.stage', s)), kids = new Map([...stages, ...fnStages].map(s => [s, $$('.r', s)]));
 const HOLD = [0, .55, .38, .72, .60, .60, .62, .46/Math.max(1, fns.length), .56, .50, .50, .74, 1];
 /* how much scrolling the story takes: 1 is quick, higher is gentler (set in details.js) */
-const PACE = clamp(+D.scrollPace || 2.8, .6, 5);
+const PHONE = matchMedia('(hover: none) and (pointer: coarse)').matches, tune = (v, usual) => { if (v && typeof v === 'object') v = v[PHONE ? 'phone' : 'desktop']; return v === undefined || isNaN(+v) ? usual : +v; };
+const PACE = clamp(tune(D.scrollPace, PHONE ? 1.7 : 2.8), .6, 5);
 /* where the story stands still: once a section has arrived, it stays for a few scrolls before moving on (holdScrolls in details.js) */
-const REST = clamp(D.holdScrolls === undefined ? 3 : +D.holdScrolls || 0, 0, 8), STOPS = scenes.map((s, k) => k === 7 ? fns.map((f, i) => (i+.46)/fns.length) : k === 12 ? [.4] : k === 0 || (k === 10 && !photos.length) ? [] : [HOLD[k]]);
+const REST = clamp(tune(D.holdScrolls, PHONE ? 1.2 : 3), 0, 8), STOPS = scenes.map((s, k) => k === 7 ? fns.map((f, i) => (i+.46)/fns.length) : k === 12 ? [.4] : k === 0 || (k === 10 && !photos.length) ? [] : [HOLD[k]]);
 /* runs: how much of each scene's height moves the story. rest: the height of one hold */
 let runs = [], rest = 0;
 function layout(force) {
@@ -203,8 +204,8 @@ function loop(now) {
   const y = scrollY, T = timeAt(y); if (calm) smooth = Math.floor(T)+[0, .6, .38, .72, .6, .6, .62, (Math.floor((T-7)*fns.length)+.46)/fns.length, .56, .5, .5, .74, .99][Math.floor(T)];
   else {
     const gap = T-smooth; let step = gap*(1-Math.exp(-dt*(Math.abs(gap) > 3 ? 14 : 4)));
-    /* a hard flick cannot rush the story: it plays at most about one scene in two seconds (menu jumps and long scrollbar drags are free) */
-    if (now > glideEnd && Math.abs(gap) <= 3) { const k = clamp(Math.floor(smooth), 0, runs.length-1), most = .9*PACE*vh/runs[k]*dt; step = clamp(step, -most, most); }
+    /* a hard flick cannot rush the story: it plays at most about one scene in two seconds (a little quicker on phones) (menu jumps and long scrollbar drags are free) */
+    if (now > glideEnd && Math.abs(gap) <= 3) { const k = clamp(Math.floor(smooth), 0, runs.length-1), most = (PHONE ? 1.35 : .9)*PACE*vh/runs[k]*dt; step = clamp(step, -most, most); }
     smooth += step;
   }
   story = smooth;

@@ -92,16 +92,31 @@ const kick = () => { if (!song.paused || userOff) return; play(false); }; for (c
 
 /* ---------- scroll to story time ---------- */
 const scenes = $$('.scene'); if (!photos.length) scenes[10].dataset.len = 25;
-let tops = [], highs = [], vh = innerHeight; const stages = scenes.map(s => $('.stage', s)), kids = new Map([...stages, ...fnStages].map(s => [s, $$('.r', s)]));
+let tops = [], vh = innerHeight; const stages = scenes.map(s => $('.stage', s)), kids = new Map([...stages, ...fnStages].map(s => [s, $$('.r', s)]));
 const HOLD = [0, .55, .5, .72, .60, .60, .62, .46/Math.max(1, fns.length), .56, .50, .50, .74, 1];
 /* how much scrolling the story takes: 1 is quick, higher is gentler (set in details.js) */
 const PACE = clamp(+D.scrollPace || 2.8, .6, 5);
-function layout(force) { const h = innerHeight, w = innerWidth; if (!force && w === layout.w && Math.abs(h-vh) < 130) return; layout.w = w; vh = h; let y = 0; tops = []; highs = []; scenes.forEach((s, i) => { const len = +s.dataset.len/100, H = Math.round((i === scenes.length-1 ? 1+(len-1)*PACE : len*PACE)*vh); s.style.height = H+'px'; tops.push(y); highs.push(H); y += H; }); if (world) world.resize(); }
-const timeAt = y => { let k = 0; while (k < tops.length-1 && y >= tops[k+1]) k++; const h = k === tops.length-1 ? highs[k]-vh : highs[k]; return k+clamp((y-tops[k])/h, 0, .9999); }, yAt = (k, q) => tops[k]+(k === tops.length-1 ? highs[k]-vh : highs[k])*q;
+/* where the story stands still: once a section has arrived, it stays for a few scrolls before moving on (holdScrolls in details.js) */
+const REST = clamp(D.holdScrolls === undefined ? 3 : +D.holdScrolls || 0, 0, 8), STOPS = scenes.map((s, k) => k === 7 ? fns.map((f, i) => (i+.46)/fns.length) : k === 12 ? [.4] : k === 0 || k === 2 || (k === 10 && !photos.length) ? [] : [HOLD[k]]);
+/* runs: how much of each scene's height moves the story. rest: the height of one hold */
+let runs = [], rest = 0;
+function layout(force) {
+  const h = innerHeight, w = innerWidth; if (!force && w === layout.w && Math.abs(h-vh) < 130) return; layout.w = w; vh = h; rest = calm ? 0 : Math.round(REST*Math.max(vh, 730));
+  let y = 0; tops = []; runs = [];
+  scenes.forEach((s, i) => { const end = i === scenes.length-1, len = +s.dataset.len/100, run = Math.round((end ? len-1 : len)*PACE*vh), H = run+STOPS[i].length*rest+(end ? vh : 0); s.style.height = H+'px'; tops.push(y); runs.push(run); y += H; });
+  if (world) world.resize();
+}
+const timeAt = y => {
+  let k = 0; while (k < tops.length-1 && y >= tops[k+1]) k++; let d = y-tops[k];
+  for (const q of STOPS[k]) { const at = q*runs[k]; if (d <= at) break; if (d < at+rest) { d = at; break; } d -= rest; }
+  return k+clamp(d/runs[k], 0, .9999);
+};
+/* the scroll position for a moment of the story; a moment that holds is entered just inside its hold */
+const yAt = (k, q) => tops[k]+runs[k]*q+STOPS[k].reduce((a, s) => a+(q > s+1e-3 ? rest : q > s-1e-3 ? rest*.08 : 0), 0);
 let glideId = 0, glideEnd = 0; function glide(to, ms) { const from = scrollY, t0 = performance.now(), id = ++glideId; glideEnd = t0+ms+900; if (calm || ms < 50) { scrollTo(0, to); return; } const step = now => { if (id !== glideId) return; const t = clamp((now-t0)/ms), e = t < .5 ? 2*t*t : 1-Math.pow(-2*t+2, 2)/2; scrollTo(0, from+(to-from)*e); if (t < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
 for (const ev of ['wheel', 'touchstart', 'keydown']) addEventListener(ev, () => { glideId++; glideEnd = 0; }, { passive: true });
 const go = (k, q = HOLD[k]) => { const to = yAt(k, q), d = Math.abs(to-scrollY)/vh/PACE; glide(to, clamp(700+d*260, 900, 3200)); };
-$$('[data-go]').forEach(b => b.addEventListener('click', () => go(+b.dataset.go))); $('#enter').addEventListener('click', () => { play(false); glide(yAt(1, .46), 6200); });
+$$('[data-go]').forEach(b => b.addEventListener('click', () => go(+b.dataset.go))); $('#enter').addEventListener('click', () => { play(false); glide(yAt(1, HOLD[1]), 6200); });
 const menu = $('#menu'), menuBtn = $('#menuBtn'), menuItems = []; scenes.forEach((s, k) => { if (!s.dataset.name || (k === 10 && !photos.length)) return; const li = el('li'), b = el('button', '', s.dataset.name); b.type = 'button'; b.addEventListener('click', () => { openMenu(false); go(k); }); li.append(b); $('ul', menu).append(li); menuItems.push([k, b]); });
 const openMenu = on => { menu.hidden = !on; menuBtn.setAttribute('aria-expanded', on); if (on) menuItems[0][1].focus({ preventScroll: true }); }; menuBtn.addEventListener('click', () => openMenu(menu.hidden)); addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { openMenu(false); menuBtn.focus(); } }); addEventListener('pointerdown', e => { if (!menu.hidden && !e.target.closest('#menu, #menuBtn')) openMenu(false); });
 
@@ -145,7 +160,7 @@ addEventListener('click', e => { if (!world || !world.ready || dragged > 12 || e
 $('#pushSwing').addEventListener('click', () => world && world.push(swingSide = -swingSide)); let swingSide = .8; const floatBtn = $('#floatLamp'); floatBtn.addEventListener('click', () => { if (!world) return; for (let k = 0; k < 3; k++) setTimeout(() => world.floatLamp(), k*260); });
 
 /* ---------- start ---------- */
-let world = null, smooth = 0, lastY = 0, t0 = 0, last = 0, slow = 0, seen = 0;
+let world = null, smooth = 0, lastY = 0, lastT = 0, t0 = 0, last = 0, slow = 0, seen = 0;
 const ready = () => { document.body.classList.remove('loading'); };
 async function begin() {
   const all = [first, second, guest, W.plateTamil, W.plateEveryone, ...W.ribbon, 'அன்புடன் Aa'].join(' ');
@@ -188,16 +203,16 @@ function loop(now) {
   const y = scrollY, T = timeAt(y); if (calm) smooth = Math.floor(T)+[0, .6, .99, .72, .6, .6, .62, (Math.floor((T-7)*fns.length)+.46)/fns.length, .56, .5, .5, .74, .99][Math.floor(T)];
   else {
     const gap = T-smooth; let step = gap*(1-Math.exp(-dt*(Math.abs(gap) > 3 ? 14 : 4)));
-    /* a hard flick cannot rush the story: it plays at most about one scene in 1.6 seconds (menu jumps and long scrollbar drags are free) */
-    if (now > glideEnd && Math.abs(gap) <= 3) { const k = clamp(Math.floor(smooth), 0, highs.length-1), most = 1.05*PACE*vh/highs[k]*dt; step = clamp(step, -most, most); }
+    /* a hard flick cannot rush the story: it plays at most about one scene in two seconds (menu jumps and long scrollbar drags are free) */
+    if (now > glideEnd && Math.abs(gap) <= 3) { const k = clamp(Math.floor(smooth), 0, runs.length-1), most = .9*PACE*vh/runs[k]*dt; step = clamp(step, -most, most); }
     smooth += step;
   }
   story = smooth;
   ptr.on = ptr.down || now-ptr.last < 160; const d = Math.exp(-dt*6); ptr.vx *= d; ptr.vy *= d; ptr.sx += (ptr.tx-ptr.sx)*(1-Math.exp(-dt*3.2)); ptr.sy += (ptr.ty-ptr.sy)*(1-Math.exp(-dt*3.2));
-  if (world && world.ready) { world.wind = (world.wind || 0)*Math.exp(-dt*2)+clamp((y-lastY)*.02, -2, 2)*dt*3; try { world.frame(smooth, calm ? 12 : (now-t0)/1000, calm ? 1 : dt, ptr); } catch (e) { console.error(e); world = null; document.body.classList.add('flat'); }
+  if (world && world.ready) { world.wind = (world.wind || 0)*Math.exp(-dt*2)+clamp((T === lastT ? 0 : y-lastY)*.02, -2, 2)*dt*3; try { world.frame(smooth, calm ? 12 : (now-t0)/1000, calm ? 1 : dt, ptr); } catch (e) { console.error(e); world = null; document.body.classList.add('flat'); }
     /* keep it smooth: draw fewer pixels on slower phones */
     if (seen++ > 50 && world) { slow = slow*.97+dt*.03; if (seen%70 === 0 && slow > .026 && world.quality > .52) { world.quality *= .84; world.resize(); slow = .016; } } }
-  lastY = y; page(smooth, dt);
+  lastY = y; lastT = T; page(smooth, dt);
   const bb = $('#bubble'), show = now < bubbleUntil && world; bb.classList.toggle('on', !!show); if (show) { const p = world.screenOf(world.bird.p), w = bb.offsetWidth; bb.style.transform = `translate(${clamp(p[0]-w/2, 10, innerWidth-w-10)}px, ${clamp(p[1]-92, 70, innerHeight-90)}px)`; }
 }
 window.INVITE_DEBUG = { get T() { return story; }, jump: t => { const k = Math.min(12, Math.floor(t)); scrollTo(0, yAt(k, t-k)); smooth = t; }, get world() { return world; } };

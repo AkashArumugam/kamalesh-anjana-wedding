@@ -76,6 +76,8 @@ window.INVITE = {
 
   song: 'music/song.mp3',
 
+  scrollPace: 1.6,     // how gently the story moves: 1 is quick, 1.6 needs 60% more scrolling, 2 needs double
+
   /* Wording. These are drafts, so change anything you like. */
   words: {
     plateTamil: 'திருமண அழைப்பிதழ்',

@@ -94,11 +94,13 @@ const kick = () => { if (!song.paused || userOff) return; play(false); }; for (c
 const scenes = $$('.scene'); if (!photos.length) scenes[10].dataset.len = 25;
 let tops = [], highs = [], vh = innerHeight; const stages = scenes.map(s => $('.stage', s)), kids = new Map([...stages, ...fnStages].map(s => [s, $$('.r', s)]));
 const HOLD = [0, .55, .5, .72, .60, .60, .62, .46/Math.max(1, fns.length), .56, .50, .50, .74, 1];
-function layout(force) { const h = innerHeight, w = innerWidth; if (!force && w === layout.w && Math.abs(h-vh) < 130) return; layout.w = w; vh = h; let y = 0; tops = []; highs = []; scenes.forEach(s => { const H = Math.round(+s.dataset.len*vh/100); s.style.height = H+'px'; tops.push(y); highs.push(H); y += H; }); if (world) world.resize(); }
+/* how much scrolling the story takes: 1 is quick, higher is gentler (set in details.js) */
+const PACE = clamp(+D.scrollPace || 1.6, .6, 4);
+function layout(force) { const h = innerHeight, w = innerWidth; if (!force && w === layout.w && Math.abs(h-vh) < 130) return; layout.w = w; vh = h; let y = 0; tops = []; highs = []; scenes.forEach((s, i) => { const len = +s.dataset.len/100, H = Math.round((i === scenes.length-1 ? 1+(len-1)*PACE : len*PACE)*vh); s.style.height = H+'px'; tops.push(y); highs.push(H); y += H; }); if (world) world.resize(); }
 const timeAt = y => { let k = 0; while (k < tops.length-1 && y >= tops[k+1]) k++; const h = k === tops.length-1 ? highs[k]-vh : highs[k]; return k+clamp((y-tops[k])/h, 0, .9999); }, yAt = (k, q) => tops[k]+(k === tops.length-1 ? highs[k]-vh : highs[k])*q;
 let glideId = 0; function glide(to, ms) { const from = scrollY, t0 = performance.now(), id = ++glideId; if (calm || ms < 50) { scrollTo(0, to); return; } const step = now => { if (id !== glideId) return; const t = clamp((now-t0)/ms), e = t < .5 ? 2*t*t : 1-Math.pow(-2*t+2, 2)/2; scrollTo(0, from+(to-from)*e); if (t < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
 for (const ev of ['wheel', 'touchstart', 'keydown']) addEventListener(ev, () => { glideId++; }, { passive: true });
-const go = (k, q = HOLD[k]) => { const to = yAt(k, q), d = Math.abs(to-scrollY)/vh; glide(to, clamp(700+d*260, 900, 3200)); };
+const go = (k, q = HOLD[k]) => { const to = yAt(k, q), d = Math.abs(to-scrollY)/vh/PACE; glide(to, clamp(700+d*260, 900, 3200)); };
 $$('[data-go]').forEach(b => b.addEventListener('click', () => go(+b.dataset.go))); $('#enter').addEventListener('click', () => { play(false); glide(yAt(1, .46), 6200); });
 const menu = $('#menu'), menuBtn = $('#menuBtn'), menuItems = []; scenes.forEach((s, k) => { if (!s.dataset.name || (k === 10 && !photos.length)) return; const li = el('li'), b = el('button', '', s.dataset.name); b.type = 'button'; b.addEventListener('click', () => { openMenu(false); go(k); }); li.append(b); $('ul', menu).append(li); menuItems.push([k, b]); });
 const openMenu = on => { menu.hidden = !on; menuBtn.setAttribute('aria-expanded', on); if (on) menuItems[0][1].focus({ preventScroll: true }); }; menuBtn.addEventListener('click', () => openMenu(menu.hidden)); addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { openMenu(false); menuBtn.focus(); } }); addEventListener('pointerdown', e => { if (!menu.hidden && !e.target.closest('#menu, #menuBtn')) openMenu(false); });
@@ -183,7 +185,7 @@ function pictures() {
 }
 function loop(now) {
   requestAnimationFrame(loop); if (document.hidden) { last = now; return; } const dt = Math.min(.1, (now-last)/1000); last = now;
-  const y = scrollY, T = timeAt(y); if (calm) smooth = Math.floor(T)+[0, .6, .99, .72, .6, .6, .62, (Math.floor((T-7)*fns.length)+.46)/fns.length, .56, .5, .5, .74, .99][Math.floor(T)]; else smooth += (T-smooth)*(1-Math.exp(-dt*(Math.abs(T-smooth) > 3 ? 14 : 7.5))); story = smooth;
+  const y = scrollY, T = timeAt(y); if (calm) smooth = Math.floor(T)+[0, .6, .99, .72, .6, .6, .62, (Math.floor((T-7)*fns.length)+.46)/fns.length, .56, .5, .5, .74, .99][Math.floor(T)]; else smooth += (T-smooth)*(1-Math.exp(-dt*(Math.abs(T-smooth) > 3 ? 14 : 5))); story = smooth;
   ptr.on = ptr.down || now-ptr.last < 160; const d = Math.exp(-dt*6); ptr.vx *= d; ptr.vy *= d; ptr.sx += (ptr.tx-ptr.sx)*(1-Math.exp(-dt*3.2)); ptr.sy += (ptr.ty-ptr.sy)*(1-Math.exp(-dt*3.2));
   if (world && world.ready) { world.wind = (world.wind || 0)*Math.exp(-dt*2)+clamp((y-lastY)*.02, -2, 2)*dt*3; try { world.frame(smooth, calm ? 12 : (now-t0)/1000, calm ? 1 : dt, ptr); } catch (e) { console.error(e); world = null; document.body.classList.add('flat'); }
     /* keep it smooth: draw fewer pixels on slower phones */
